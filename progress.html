@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Year Progress Bar</title>
+    <style>
+        :root {
+            /* UPDATE THIS HEX CODE FOR THE PANTONE COLOR OF THE YEAR */
+            --year-color: #F0EEE9
+; 
+        }
+
+        body {
+            background-color: #000;
+            color: #fff;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            overflow: hidden;
+        }
+
+        #starfield {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        .content {
+            position: relative;
+            z-index: 1;
+            width: 85%;
+            max-width: 900px;
+            text-align: center;
+            transition: opacity 0.5s ease;
+        }
+
+        #status-text {
+            font-size: clamp(1.8rem, 6vw, 3.5rem);
+            margin-bottom: 30px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 20px rgba(0,0,0,1);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 70px;
+            border: 4px solid #fff;
+            border-radius: 15px;
+            padding: 6px;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.7);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background-color: var(--year-color);
+            width: 0%; 
+            border-radius: 8px;
+            box-shadow: 0 0 25px var(--year-color);
+            /* Stepped jump transition */
+            transition: width 1.2s ease-in-out; 
+        }
+
+        /* Flash-Fade Animation */
+        @keyframes flashFade {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.1; }
+        }
+
+        .celebrate {
+            animation: flashFade 1.5s ease-in-out 3;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="starfield"></canvas>
+
+    <div class="content" id="main-ui">
+        <div id="status-text">Loading Progress...</div>
+        <div class="progress-container">
+            <div id="progress-fill" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- STARFIELD ANIMATION ---
+        const canvas = document.getElementById('starfield');
+        const ctx = canvas.getContext('2d');
+        let width, height, stars = [];
+        const STAR_COUNT = 150, MAX_RADIUS = 2.8, MAX_SPEED = 0.5;
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            stars = [];
+            for (let i = 0; i < STAR_COUNT; i++) stars.push(new Star());
+        }
+
+        class Star {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.radius = Math.random() * MAX_RADIUS + 0.5;
+                this.opacity = Math.random() * 0.7 + 0.3;
+                this.vx = (Math.random() - 0.5) * MAX_SPEED;
+                this.vy = (Math.random() - 0.5) * MAX_SPEED;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                if (this.x < 0) this.x = width; if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height; if (this.y > height) this.y = 0;
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'black';
+            ctx.fillRect(0, 0, width, height);
+            stars.forEach(s => { s.update(); s.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', resize);
+        resize();
+        requestAnimationFrame(animate);
+
+        // --- AUTOMATED YEAR LOGIC ---
+        const barFill = document.getElementById('progress-fill');
+        const statusText = document.getElementById('status-text');
+        const uiContainer = document.getElementById('main-ui');
+        
+        let isTransitioning = false;
+
+        function updateProgress() {
+            if (isTransitioning) return;
+
+            const now = new Date();
+            const year = now.getFullYear();
+            
+            // Dynamically update the website tab title
+            document.title = `${year} Progress Bar`;
+
+            const start = new Date(year, 0, 1).getTime();
+            const end = new Date(year + 1, 0, 1).getTime();
+
+            const total = end - start;
+            const elapsed = now.getTime() - start;
+
+            let percent = (elapsed / total) * 100;
+
+            // Check for completion
+            if (percent >= 100) {
+                triggerYearReset(year);
+                return;
+            }
+
+            const displayValue = percent.toFixed(3);
+            statusText.innerText = `${year} is ${displayValue}% complete.`;
+            barFill.style.width = displayValue + '%';
+        }
+
+        function triggerYearReset(completedYear) {
+            isTransitioning = true;
+            
+            // 1. Lock at 100%
+            statusText.innerText = `${completedYear} is 100.000% complete.`;
+            barFill.style.width = '100%';
+
+            // 2. Start Flash-Fade Animation (3 pulses = 4.5 seconds)
+            uiContainer.classList.add('celebrate');
+
+            // 3. After animation + 2 seconds static
+            setTimeout(() => {
+                uiContainer.classList.remove('celebrate');
+                
+                // Reset Bar to 0 instantly for the new year
+                barFill.style.transition = 'none';
+                barFill.style.width = '0%';
+                
+                // Allow a tiny delay for the reset then turn transition back on
+                setTimeout(() => {
+                    barFill.style.transition = 'width 1.2s ease-in-out';
+                    isTransitioning = false;
+                    
+                    // Immediately fetch the new year and update title/progress
+                    updateProgress();
+                }, 100);
+
+            }, 6500); // 4.5s (animation) + 2s (static)
+        }
+
+        setInterval(updateProgress, 2000);
+        updateProgress();
+    </script>
+</body>
+</html>
